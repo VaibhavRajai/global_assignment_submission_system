@@ -65,6 +65,7 @@ export default function StudentHomePage() {
 
     try {
       if (token) {
+        // Student ki saari joined aur submitted assignments ki history backend se fetch kar rahe hain
         const res = await fetch(`${API_BASE_URL}/api/assignments/student/history`, {
           headers: {
             "Authorization": `Bearer ${token}`
@@ -108,6 +109,7 @@ export default function StudentHomePage() {
 
     try {
       const token = localStorage.getItem("globalassign_token");
+      // 6-digit code bhej kar student ko assignment join karwane ki API call
       const res = await fetch(`${API_BASE_URL}/api/assignments/join`, {
         method: "POST",
         headers: {
@@ -167,6 +169,7 @@ export default function StudentHomePage() {
       if (token) headers["Authorization"] = `Bearer ${token}`;
 
       const assignmentId = uploadModalItem.assignmentId || uploadModalItem.id;
+      // Selected file ko FormData ke through backend/S3 par upload karne ki API call
       const res = await fetch(`${API_BASE_URL}/api/assignments/${assignmentId}/upload`, {
         method: "POST",
         headers,
@@ -205,6 +208,7 @@ export default function StudentHomePage() {
     const token = localStorage.getItem("globalassign_token");
 
     try {
+      // Student ki uploaded submission ko delete/withdraw karne ki API call
       const res = await fetch(`${API_BASE_URL}/api/assignments/submissions/${submissionId}`, {
         method: "DELETE",
         headers: {

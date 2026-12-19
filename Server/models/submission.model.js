@@ -1,3 +1,4 @@
+// Student ke uploaded assignment submission ka schema (S3 file info, extracted text, marks aur remarks)
 const mongoose = require("mongoose");
 
 const submissionSchema = new mongoose.Schema(
@@ -20,6 +21,7 @@ const submissionSchema = new mongoose.Schema(
             required: true,
         },
 
+        // S3 file ka URL, key, original naam aur integrity hash
         fileUrl: {
             type: String,
             required: true,
@@ -46,6 +48,7 @@ const submissionSchema = new mongoose.Schema(
             default: "document",
         },
 
+        // PDF ya image se OCR/parser ke through nikala gaya text (RAG AI ke liye)
         data: {
             type: String,
             default: "",
@@ -61,6 +64,7 @@ const submissionSchema = new mongoose.Schema(
             default: Date.now,
         },
 
+        // Teacher ke diye hue marks, feedback aur AI feedback
         marks: {
             type: Number,
             default: null,

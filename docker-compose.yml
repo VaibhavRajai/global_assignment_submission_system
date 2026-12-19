@@ -1,0 +1,35 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: globalassign-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: globalassign-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  fastapi:
+    build:
+      context: ./FastAPI
+      dockerfile: Dockerfile
+    container_name: globalassign-fastapi
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./FastAPI/.env
+    volumes:
+      - chroma_data:/app/chroma_db
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  chroma_data:

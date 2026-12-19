@@ -1,5 +1,7 @@
+// Auth requests (signup, OTP verify, login, token refresh, logout, password reset) handle karne wala controller
 const authServices = require('../services/auth.service');
 
+// Naya account banane ke liye signup request — ye email par OTP bhejega
 const signup = async (req, res, next) => {
     try {
         const response = await authServices.signup(req.body);
@@ -12,9 +14,11 @@ const signup = async (req, res, next) => {
     }
 };
 
+// OTP verify karke user account DB mein create karta hai aur httpOnly cookies set karta hai
 const verifyOTP = async (req, res) => {
     try {
         const { user, accessToken, refreshToken, token } = await authServices.verifyOTP(req.body);
+        // Security ke liye tokens ko httpOnly cookies mein store kar rahe hain
         res.cookie("accessToken", accessToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
@@ -49,6 +53,7 @@ const verifyOTP = async (req, res) => {
     }
 };
 
+// User login karne par credentials check karke cookies aur tokens return karta hai
 const login = async (req, res) => {
     try {
         const { user, accessToken, refreshToken, token } = await authServices.login(req.body);
@@ -86,6 +91,7 @@ const login = async (req, res) => {
     }
 };
 
+// Access token expire hone par refresh token se naya token issue karta hai
 const refreshToken = async (req, res) => {
     try {
         const token = req.body?.refreshToken || req.cookies?.refreshToken;
@@ -129,6 +135,7 @@ const refreshToken = async (req, res) => {
     }
 };
 
+// Logout karne par saari auth cookies clear kar deta hai
 const logout = async (req, res) => {
     try {
         res.clearCookie("accessToken");
@@ -146,6 +153,7 @@ const logout = async (req, res) => {
     }
 };
 
+// Password bhool jane par email par reset OTP bhejta hai
 const forgotPassword = async (req, res) => {
     try {
         const response = await authServices.forgotPassword(req.body);
@@ -158,6 +166,7 @@ const forgotPassword = async (req, res) => {
     }
 };
 
+// OTP verify karke naya password save karta hai
 const resetPassword = async (req, res) => {
     try {
         const response = await authServices.resetPassword(req.body);

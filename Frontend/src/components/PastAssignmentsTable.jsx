@@ -48,6 +48,7 @@ export default function PastAssignmentsTable({ assignments }) {
     const token = localStorage.getItem("globalassign_token");
 
     try {
+      // Selected assignment ke saare student submissions backend se laane ki API call
       const res = await fetch(`${API_BASE_URL}/api/assignments/${assignment.id}`, {
         headers: { "Authorization": `Bearer ${token}` }
       });
@@ -79,6 +80,7 @@ export default function PastAssignmentsTable({ assignments }) {
     setSubmissionsList(prev => prev.map(s => s._id === submissionId ? { ...s, remark: newRemark } : s));
 
     try {
+      // Teacher ke through student submission ka remark update karne ki PUT API call
       await fetch(`${API_BASE_URL}/api/assignments/submissions/${submissionId}/remark`, {
         method: "PUT",
         headers: {

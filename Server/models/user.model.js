@@ -1,3 +1,4 @@
+// User model schema — student aur teacher dono ke accounts isi mein store hote hain
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema({
@@ -15,6 +16,7 @@ const userSchema = new mongoose.Schema({
     trim: true,
   },
 
+  // By default queries mein password hide rahega (select: false), aur sirf local signup ke liye required hai
   password: {
     type: String,
     select: false,

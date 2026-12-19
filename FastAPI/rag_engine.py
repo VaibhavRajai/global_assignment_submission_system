@@ -1,3 +1,4 @@
+# Zaroori imports: vector DB (ChromaDB), Gemini AI, aur PDF text extraction ke liye
 import os
 import re
 import io
@@ -11,7 +12,7 @@ import PyPDF2
 
 load_dotenv()
 
-# Environment Variables
+# Environment variables set kar rahe hain defaults ke saath
 CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", "./chroma_db")
 COLLECTION_NAME = os.getenv("COLLECTION_NAME", "student_documents")
 HF_EMBEDDING_MODEL = os.getenv("HF_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
@@ -20,22 +21,22 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
 class RAGEngine:
     def __init__(self):
-        # Configure Gemini AI
+        # Agar Gemini API key mili hai toh SDK configure kar lo
         if GEMINI_API_KEY:
             try:
                 genai.configure(api_key=GEMINI_API_KEY)
             except Exception as e:
                 print(f"[RAGEngine] Error configuring Gemini SDK: {e}")
 
-        # Initialize Hugging Face Embedding Function for ChromaDB
+        # ChromaDB ke liye HuggingFace ka SentenceTransformer embedding function load kar rahe hain
         self.embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
             model_name=HF_EMBEDDING_MODEL
         )
 
-        # Initialize Persistent ChromaDB Client
+        # Persistent ChromaDB client initialize kar rahe hain taaki data disk par save rahe
         self.chroma_client = chromadb.PersistentClient(path=CHROMA_PERSIST_DIR)
         
-        # Get or create collection using Hugging Face embeddings
+        # Collection uthao ya nayi banao HuggingFace embeddings ke saath
         self.collection = self.chroma_client.get_or_create_collection(
             name=COLLECTION_NAME,
             embedding_function=self.embedding_fn,
@@ -48,7 +49,7 @@ class RAGEngine:
         """
         extracted_pages = []
 
-        # 1. Try pdfplumber
+        # 1. Pehle pdfplumber try karte hain kyunki iska text extraction zyada accurate hota hai
         try:
             with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
                 for page in pdf.pages:
@@ -60,7 +61,7 @@ class RAGEngine:
         except Exception as e:
             print(f"[RAGEngine] pdfplumber extraction failed: {e}")
 
-        # 2. Try PyPDF2 fallback
+        # 2. Agar pdfplumber fail ho jaye toh PyPDF2 fallback use karenge
         try:
             reader = PyPDF2.PdfReader(io.BytesIO(pdf_bytes))
             for page in reader.pages:
@@ -82,10 +83,12 @@ class RAGEngine:
             return ""
 
         try:
+            # S3 ya HTTP URL se file download kar rahe hain (15 sec timeout ke saath)
             print(f"[RAGEngine] Fetching document from URL: {file_url[:80]}...")
             resp = requests.get(file_url, timeout=15)
             if resp.status_code == 200:
                 content_type = resp.headers.get("Content-Type", "").lower()
+                # Agar PDF file hai toh binary bytes se text nikalenge, warna plain text return karenge
                 if "pdf" in content_type or file_url.lower().endswith(".pdf"):
                     return self.extract_text_from_pdf_bytes(resp.content)
                 else:
@@ -102,12 +105,15 @@ class RAGEngine:
         if not text or not text.strip():
             return []
 
+        # Extra spaces aur newlines clean karke words mein tod rahe hain
         cleaned_text = re.sub(r'\s+', ' ', text).strip()
         words = cleaned_text.split(' ')
 
+        # Chhota document hai toh ek hi chunk kaafi hai
         if len(words) <= chunk_size:
             return [cleaned_text]
 
+        # Overlapping chunks bana rahe hain taaki context beech mein se na toote
         chunks = []
         i = 0
         while i < len(words):
@@ -125,6 +131,7 @@ class RAGEngine:
             return False
 
         try:
+            # ChromaDB mein check kar rahe hain ki is doc_id ka koi vector pehle se hai ya nahi
             results = self.collection.get(
                 where={"doc_id": doc_id},
                 limit=1
@@ -142,6 +149,7 @@ class RAGEngine:
         if not doc_id or not text or not text.strip():
             return {"status": "error", "message": "Invalid doc_id or empty text"}
 
+        # Duplicate indexing se bachne ke liye pehle check kar lo
         if self.is_document_indexed(doc_id):
             existing = self.collection.get(where={"doc_id": doc_id})
             chunk_count = len(existing.get("ids", []))
@@ -152,6 +160,7 @@ class RAGEngine:
                 "message": "Document text is already embedded in ChromaDB."
             }
 
+        # Text ko chhote chunks mein divide karo
         chunks = self.chunk_text(text)
         if not chunks:
             return {"status": "error", "message": "Failed to generate text chunks"}
@@ -159,10 +168,12 @@ class RAGEngine:
         meta_base = metadata or {}
         meta_base["doc_id"] = doc_id
 
+        # Har chunk ke liye unique ID aur metadata tayar kar rahe hain
         ids = [f"{doc_id}_chunk_{idx}" for idx in range(len(chunks))]
         metadatas = [{**meta_base, "chunk_index": idx} for idx in range(len(chunks))]
 
         try:
+            # ChromaDB mein chunks add kar rahe hain (yahan automatically embeddings generate hongi)
             self.collection.add(
                 ids=ids,
                 documents=chunks,
@@ -186,6 +197,7 @@ class RAGEngine:
         if not text or not query:
             return {"total_count": 0, "term_counts": {}, "keywords": [], "matching_lines": []}
 
+        # Common filler words hata rahe hain taaki sirf kaam ke keywords search hon
         stop_words = {
             "is", "the", "in", "it", "there", "doc", "document", "this", "that", "are", "was", "were", 
             "and", "or", "to", "of", "for", "with", "a", "an", "present", "inside", "does", "have", "contains", "file"
@@ -198,7 +210,7 @@ class RAGEngine:
         term_counts = {}
         matching_lines = []
 
-        # Split into lines for line number tracking
+        # Line numbers track karne ke liye text ko lines mein tod rahe hain
         lines = [l.strip() for l in text.split('\n') if l.strip()]
 
         for kw in keywords:
@@ -208,9 +220,9 @@ class RAGEngine:
             if matches > 0:
                 total_count += matches
 
+            # Har matching line ka number aur text save kar rahe hain
             for idx, line in enumerate(lines, 1):
                 if re.search(pattern, line, re.IGNORECASE):
-                    # Clean up multiple spaces
                     clean_line = re.sub(r'\s+', ' ', line).strip()
                     item = {"line_num": idx, "line_text": clean_line, "keyword": kw}
                     if item not in matching_lines:
@@ -233,7 +245,7 @@ class RAGEngine:
         matching_lines = occurrence_info.get("matching_lines", [])
         keywords = occurrence_info.get("keywords", [])
 
-        # Build clean line excerpts
+        # Top 3 matching lines ke excerpts prompt mein bhejne ke liye format kar rahe hain
         excerpts_str = ""
         if matching_lines:
             for item in matching_lines[:3]:
@@ -264,7 +276,7 @@ Format cleanly strictly as follows:
 [A clean 2-3 sentence answer for the teacher]
 """
 
-        # 1. Fast direct REST API calls (4s timeout)
+        # 1. Pehle direct Gemini REST API try karte hain (4 sec timeout ke saath fast response ke liye)
         if GEMINI_API_KEY:
             for model_name in ["gemini-1.5-flash-latest", "gemini-1.5-pro-latest", "gemini-pro", "gemini-2.0-flash"]:
                 try:
@@ -278,13 +290,13 @@ Format cleanly strictly as follows:
                         parts = res_data["candidates"][0]["content"]["parts"]
                         answer_text = "".join([p.get("text", "") for p in parts]).strip()
                         if answer_text and len(answer_text) > 10:
-                            # Strip any stray # headings if Gemini added them
+                            # Agar galti se Gemini ne '#' heading laga di ho toh hata do
                             clean_ans = re.sub(r'#+\s*', '', answer_text)
                             return clean_ans.strip()
                 except Exception as http_err:
                     print(f"[RAGEngine] Fast HTTP call to {model_name} failed: {http_err}")
 
-        # 2. Try Python SDK fallback (3s timeout)
+        # 2. Agar REST API fail ho toh Python SDK fallback try karo (3 sec timeout)
         try:
             model = genai.GenerativeModel("gemini-1.5-flash-latest")
             response = model.generate_content(prompt, request_options={"timeout": 3})
@@ -294,7 +306,7 @@ Format cleanly strictly as follows:
         except Exception as e:
             print(f"[RAGEngine] Gemini SDK call failed: {e}")
 
-        # 3. Clean Local RAG Fallback (No '#' symbols, line number references)
+        # 3. Agar Gemini bilkul na chale toh local RAG fallback se clean summary bana ke bhej do
         is_general_query = any(w in query.lower() for w in [
             "summarize", "summary", "overview", "what", "about", "explain", "tell", "describe", 
             "details", "project", "education", "skill", "experience", "resume", "submission", 
@@ -361,7 +373,7 @@ Format cleanly strictly as follows:
 
         document_text = text if text and "No text could be extracted" not in text else ""
 
-        # Download and extract text from S3/file URL if document_text is empty
+        # Agar MongoDB se text nahi aaya toh file_url se download karke extract karenge
         if not document_text and file_url:
             extracted_from_url = self.download_and_extract_text(file_url)
             if extracted_from_url:
@@ -371,11 +383,11 @@ Format cleanly strictly as follows:
         if not document_text:
             document_text = text or ""
 
-        # Ingest into ChromaDB if text exists and not already embedded
+        # Agar valid text mila hai toh pehle ChromaDB mein ingest kar lo (agar already nahi hai)
         if document_text and "No text could be extracted" not in document_text:
             self.ingest_mongo_text(doc_id=doc_id, text=document_text)
 
-        # ChromaDB Vector Search using HuggingFace Query Embedding
+        # ChromaDB mein vector search kar rahe hain matching chunks nikalne ke liye
         retrieved_chunks = []
         try:
             where_clause = {"doc_id": doc_id} if doc_id else None
@@ -390,14 +402,15 @@ Format cleanly strictly as follows:
         except Exception as e:
             print(f"[RAGEngine] Error querying ChromaDB: {e}")
 
+        # Agar vector search se kuch nahi mila toh simple chunking se top_k chunks le lo
         if not retrieved_chunks and document_text:
             chunks = self.chunk_text(document_text)
             retrieved_chunks = chunks[:top_k]
 
-        # Calculate case-insensitive occurrences & sentence matches
+        # Exact keyword count aur line numbers nikal rahe hain
         occurrence_info = self.count_keyword_occurrences(document_text, query)
 
-        # Generate Gemini AI Response
+        # Final answer generate kar rahe hain Gemini AI (ya local fallback) se
         gemini_answer = self.generate_gemini_summary(
             query=query,
             context_chunks=retrieved_chunks,

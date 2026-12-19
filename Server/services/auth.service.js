@@ -1,3 +1,4 @@
+// Authentication ki saari core business logic (signup, OTP, login, password reset) yahan hai
 const userRepostiry = require('../repositories/user.repository');
 const hashPassword = require('../utils/hashPassword');
 const generateOTP = require('../utils/generateOTP');
@@ -6,6 +7,7 @@ const otpService = require('../services/otp.service');
 const emailService = require('../services/email.service');
 const bcrypt = require('bcrypt');
 
+// Signup ke waqt pehle check karte hain ki user exist toh nahi karta, phir OTP Redis mein save karke email bhejte hain
 const signup = async (userData) => {
     const { fullname, fullName, name, email, password, role } = userData;
     const userName = fullName || fullname || name;
@@ -15,6 +17,7 @@ const signup = async (userData) => {
     }
     const hashedPassword = await hashPassword(password);
     const otp = generateOTP();
+    // Temporary user data aur OTP ko Redis mein 5 min ke liye rakh rahe hain
     await otpService.saveOTP(email, {
         fullName: userName,
         fullname: userName,
@@ -32,6 +35,7 @@ const signup = async (userData) => {
     };
 };
 
+// OTP match hone par hi actual user MongoDB mein create hota hai
 const verifyOTP = async ({ email, otp }) => {
     const redisUser = await otpService.getOTP(email);
     if (!redisUser) {
@@ -47,6 +51,7 @@ const verifyOTP = async ({ email, otp }) => {
         role: redisUser.role,
         provider: redisUser.provider || redisUser.provide || "local"
     });
+    // Account ban gaya toh ab Redis se OTP hata do
     await otpService.deleteOTP(email);
     const { accessToken, refreshToken } = generateTokens({
         id: user._id,
@@ -55,6 +60,7 @@ const verifyOTP = async ({ email, otp }) => {
     return { user, accessToken, refreshToken, token: accessToken };
 };
 
+// Email aur password verify karke login karwata hai aur lastLogin update karta hai
 const login = async ({ email, password }) => {
     const user = await userRepostiry.findByEmailWithPassword(email);
     if (!user) {
@@ -71,12 +77,14 @@ const login = async ({ email, password }) => {
     user.lastLogin = new Date();
     await user.save();
 
+    // Response bhejne se pehle password field hata rahe hain safety ke liye
     const userObj = user.toObject();
     delete userObj.password;
 
     return { user: userObj, accessToken, refreshToken, token: accessToken };
 };
 
+// Refresh token verify karke naye access aur refresh tokens generate karta hai
 const refreshAuthToken = async (refreshToken) => {
     if (!refreshToken) {
         throw new Error("Refresh token required");
@@ -93,6 +101,7 @@ const refreshAuthToken = async (refreshToken) => {
     return { user, ...tokens };
 };
 
+// Forgot password flow: user check karke reset OTP email par bhejta hai
 const forgotPassword = async ({ email }) => {
     const cleanEmail = email ? email.toLowerCase().trim() : "";
     const user = await userRepostiry.findByEmail(cleanEmail);
@@ -108,6 +117,7 @@ const forgotPassword = async ({ email }) => {
     };
 };
 
+// Reset OTP verify karke naya hashed password save karta hai
 const resetPassword = async ({ email, otp, newPassword }) => {
     const cleanEmail = email ? email.toLowerCase().trim() : "";
     const resetData = await otpService.getResetOTP(cleanEmail);

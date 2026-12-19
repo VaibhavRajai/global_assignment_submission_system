@@ -1,3 +1,4 @@
+// Assignment aur submission ki saari business logic isi service file mein hai
 const Assignment = require('../models/assignment.model');
 const AssignmentParticipation = require('../models/assignmentParticipation.model');
 const Submission = require('../models/submission.model');
@@ -6,6 +7,7 @@ const { generateAccessToken } = require('../utils/generateToken');
 const { uploadToS3, generatePresignedUrl } = require('../utils/s3.utils');
 const { detectFileType, processSubmissionTextInBackground } = require('../utils/textExtractor');
 
+// Due date aur aaj ki date compare karke human-readable remaining days text banata hai
 const calculateRemainingDays = (dueDate) => {
     if (!dueDate) return 'No due date';
     const now = new Date();
@@ -22,11 +24,13 @@ const calculateRemainingDays = (dueDate) => {
     }
 };
 
+// Naya assignment create karta hai aur guarantee karta hai ki 6-digit code unique ho
 const createAssignment = async ({ title, description, dueDate, totalMarks, teacherId }) => {
     if (!title || !description || !dueDate) {
         throw new Error('Title, description, and dueDate are required');
     }
 
+    // Jab tak unique 6-digit code na mil jaye tab tak generate karte raho
     let code;
     let isUnique = false;
     while (!isUnique) {
@@ -55,6 +59,7 @@ const createAssignment = async ({ title, description, dueDate, totalMarks, teach
     return assignment;
 };
 
+// Student ko 6-digit code se assignment mein enroll/join karwata hai
 const joinAssignment = async ({ assignmentCode, studentId }) => {
     if (!assignmentCode) {
         throw new Error('6-digit assignment code is required');
@@ -67,6 +72,7 @@ const joinAssignment = async ({ assignmentCode, studentId }) => {
         throw new Error('Invalid assignment code or assignment is inactive');
     }
 
+    // Agar student pehle se joined nahi hai toh naya participation record bana do
     let participation = await AssignmentParticipation.findOne({
         assignment: assignment._id,
         student: studentId
@@ -87,6 +93,7 @@ const joinAssignment = async ({ assignmentCode, studentId }) => {
     };
 };
 
+// Student ki file S3 par upload karke Submission record banata hai aur background mein text extract karta hai
 const uploadSubmission = async ({ assignmentId, studentId, file, fileName }) => {
     const assignment = await Assignment.findById(assignmentId);
     if (!assignment) {
@@ -110,6 +117,7 @@ const uploadSubmission = async ({ assignmentId, studentId, file, fileName }) => 
     const fileMimeType = file?.mimetype || '';
     const originalFileName = fileName || file?.originalname || `Submission_${studentId}.pdf`;
 
+    // Real file buffer mila toh S3 upload karo, warna fallback dummy buffer upload kar do
     if (file && file.buffer) {
         uploadResult = await uploadToS3(file.buffer, originalFileName, fileMimeType);
     } else {
@@ -133,10 +141,12 @@ const uploadSubmission = async ({ assignmentId, studentId, file, fileName }) => 
         submittedAt: new Date()
     });
 
+    // Participation status update kar rahe hain ki student ne upload kar diya hai
     participation.hasSubmitted = true;
     participation.status = 'Uploaded';
     await participation.save();
 
+    // Response turant bhejne ke liye PDF/OCR text extraction background mein chala rahe hain
     if (file && file.buffer) {
         setImmediate(() => {
             processSubmissionTextInBackground(submission._id, file.buffer, fileType)
@@ -159,6 +169,7 @@ const uploadSubmission = async ({ assignmentId, studentId, file, fileName }) => 
     };
 };
 
+// Code se active assignment fetch karta hai
 const getAssignmentByCode = async (code) => {
     if (!code) {
         throw new Error('Assignment code is required');
@@ -174,6 +185,7 @@ const getAssignmentByCode = async (code) => {
     return assignment;
 };
 
+// Ek assignment ke saare submissions aur unke S3 pre-signed URLs return karta hai
 const getAssignmentWithSubmissions = async (assignmentId) => {
     const assignment = await Assignment.findById(assignmentId);
     if (!assignment) {
@@ -184,6 +196,7 @@ const getAssignmentWithSubmissions = async (assignmentId) => {
         .populate('student', 'fullName email name')
         .sort({ createdAt: -1 });
 
+    // Har submission ke liye S3 se secure view URL generate kar rahe hain
     const submissions = await Promise.all(
         rawSubmissions.map(async (sub) => {
             const presignedUrl = await generatePresignedUrl(sub.fileKey || sub.fileUrl);
@@ -212,6 +225,7 @@ const getAssignmentWithSubmissions = async (assignmentId) => {
     };
 };
 
+// Teacher ke saare assignments aur unpar kitne submissions aaye hain uska count nikalta hai
 const getTeacherAssignments = async (teacherId) => {
     const assignments = await Assignment.find({ teacher: teacherId }).sort({ createdAt: -1 });
     return await Promise.all(
@@ -229,6 +243,7 @@ const getTeacherAssignments = async (teacherId) => {
     );
 };
 
+// Teacher ke diye hue remark aur marks submission par save karta hai
 const updateSubmissionRemark = async (submissionId, remark, marks) => {
     const submission = await Submission.findById(submissionId);
     if (!submission) {
@@ -256,6 +271,7 @@ const updateSubmissionRemark = async (submissionId, remark, marks) => {
     };
 };
 
+// Student ke saare joined assignments aur uploaded submissions merge karke clean history banata hai
 const getStudentSubmissions = async (studentId) => {
     const studentQuery = {
         $or: [
@@ -272,6 +288,7 @@ const getStudentSubmissions = async (studentId) => {
         .populate('assignment')
         .sort({ createdAt: -1 });
 
+    // Duplicate entries avoid karne ke liye Map use kar rahe hain
     const historyMap = new Map();
 
     for (const part of participations) {
@@ -315,6 +332,7 @@ const getStudentSubmissions = async (studentId) => {
         });
     }
 
+    // Agar koi standalone submission hai jiska participation record nahi mila toh usko bhi add kar lo
     for (const sub of standaloneSubmissions) {
         const assignmentObj = sub.assignment || {};
         const key = assignmentObj._id ? assignmentObj._id.toString() : sub._id.toString();
@@ -350,6 +368,7 @@ const getStudentSubmissions = async (studentId) => {
     return Array.from(historyMap.values());
 };
 
+// Submission delete karne par participation status wapas 'Joined' par reset karta hai
 const deleteSubmission = async (submissionId, studentId) => {
     const submission = await Submission.findById(submissionId);
     if (!submission) {

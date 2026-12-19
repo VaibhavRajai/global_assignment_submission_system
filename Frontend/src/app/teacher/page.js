@@ -39,6 +39,7 @@ export default function TeacherHomePage() {
 
     try {
       if (token) {
+        // Logged-in teacher ke banaye hue saare assignments backend se fetch kar rahe hain
         const res = await fetch(`${API_BASE_URL}/api/assignments`, {
           headers: {
             "Authorization": `Bearer ${token}`

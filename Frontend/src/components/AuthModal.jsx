@@ -38,6 +38,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
   if (!isOpen) return null;
 
   const handleSignupFormSubmit = async (cleanEmail) => {
+    // Naye user ke signup aur email OTP bhejne ki API call
     const res = await fetch(`${API_BASE_URL}/api/auth/signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -54,6 +55,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
   };
 
   const handleOtpVerifySubmit = async (cleanEmail) => {
+    // Email par aaye 6-digit OTP ko verify karke account finalize karne ki API call
     const res = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -84,6 +86,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = "signup" }) {
   };
 
   const handleLoginSubmit = async (cleanEmail) => {
+    // Existing user ko email aur password se login karwane ki API call
     const res = await fetch(`${API_BASE_URL}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

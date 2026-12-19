@@ -1,6 +1,8 @@
+// Assignment aur submission endpoints ke HTTP requests handle karne wala controller
 const assignmentService = require('../services/assignment.service');
 const { generatePresignedUrl } = require('../utils/s3.utils');
 
+// Teacher jab naya assignment create kare toh ye handler chalta hai
 const createAssignment = async (req, res) => {
     try {
         const teacherId = req.user?.id || req.body.teacher;
@@ -35,6 +37,7 @@ const createAssignment = async (req, res) => {
     }
 };
 
+// Student 6-digit code daal kar assignment join kare toh ye endpoint call hota hai
 const joinAssignment = async (req, res) => {
     try {
         const studentId = req.user?.id || req.body.studentId || req.body.student;
@@ -67,6 +70,7 @@ const joinAssignment = async (req, res) => {
     }
 };
 
+// Student jab apni assignment file upload kare (S3 + DB record + background text extraction)
 const uploadSubmission = async (req, res) => {
     try {
         const assignmentId = req.params.id || req.body.assignmentId || req.body.assignment;
@@ -94,6 +98,7 @@ const uploadSubmission = async (req, res) => {
     }
 };
 
+// Teacher ko ek assignment ke saare submissions aur S3 view links laake deta hai
 const getAssignmentDetailsAndSubmissions = async (req, res) => {
     try {
         const assignmentId = req.params.id;
@@ -110,6 +115,7 @@ const getAssignmentDetailsAndSubmissions = async (req, res) => {
     }
 };
 
+// 6-digit code se assignment ki basic details fetch karne ke liye
 const getAssignmentByCode = async (req, res) => {
     try {
         const code = req.params.code;
@@ -130,6 +136,7 @@ const getAssignmentByCode = async (req, res) => {
     }
 };
 
+// Logged-in teacher ke banaye hue saare assignments list karta hai
 const getTeacherAssignments = async (req, res) => {
     try {
         const teacherId = req.user?.id;
@@ -146,6 +153,7 @@ const getTeacherAssignments = async (req, res) => {
     }
 };
 
+// Teacher jab kisi submission par remark ya marks update kare
 const updateRemark = async (req, res) => {
     try {
         const { submissionId } = req.params;
@@ -164,6 +172,7 @@ const updateRemark = async (req, res) => {
     }
 };
 
+// Kisi single submission file ka temporary S3 pre-signed URL generate karta hai
 const getSubmissionPresignedUrl = async (req, res) => {
     try {
         const { submissionId } = req.params;
@@ -181,6 +190,7 @@ const getSubmissionPresignedUrl = async (req, res) => {
     }
 };
 
+// Student ki saari joined aur submitted assignments ki history nikalta hai
 const getStudentSubmissions = async (req, res) => {
     try {
         const studentId = req.user?.id || req.params.studentId;
@@ -203,6 +213,7 @@ const getStudentSubmissions = async (req, res) => {
     }
 };
 
+// Student apna upload kiya hua submission delete/withdraw kare toh ye chalta hai
 const deleteSubmission = async (req, res) => {
     try {
         const submissionId = req.params.submissionId || req.params.id;
@@ -222,6 +233,7 @@ const deleteSubmission = async (req, res) => {
     }
 };
 
+// Assignment ki details (title, dueDate, marks) edit karne ke liye
 const updateAssignment = async (req, res) => {
     try {
         const { id } = req.params;

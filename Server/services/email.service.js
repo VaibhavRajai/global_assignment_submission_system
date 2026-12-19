@@ -1,13 +1,16 @@
-const nodemailer=require('nodemailer')
+// Nodemailer ke through verification aur password reset OTP emails bhejne ki service
+const nodemailer = require('nodemailer')
 
-const transporter=nodemailer.createTransport({
-    service:'gmail',
-    auth:{
-        user:process.env.EMAIL_USER,
-        pass:process.env.EMAIL_PASS
+// Gmail SMTP transporter configure kar rahe hain
+const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS
     }
 })
 
+// Signup email verification ke liye 5-minute valid OTP bhejta hai
 const sendOTP = async (email, otp) => {
     try {
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
@@ -22,6 +25,7 @@ const sendOTP = async (email, otp) => {
             });
             console.log('OTP Sent');
         } else {
+            // Agar local dev mein email credentials nahi hain toh console mein OTP print kar do
             console.log(`[Email DEV Fallback] Signup OTP for ${email}: ${otp}`);
         }
     } catch (error) {
@@ -30,6 +34,7 @@ const sendOTP = async (email, otp) => {
     }
 };
 
+// Forgot password ke time 10-minute valid reset OTP email par bhejta hai
 const sendResetOTP = async (email, otp) => {
     try {
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
@@ -52,4 +57,4 @@ const sendResetOTP = async (email, otp) => {
     }
 };
 
-module.exports = { sendOTP, sendResetOTP };
+module.exports = { sendOTP, sendResetOTP };

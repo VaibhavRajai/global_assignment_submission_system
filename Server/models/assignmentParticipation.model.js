@@ -1,3 +1,4 @@
+// Student ne kis assignment ko kab join kiya aur submit kiya ya nahi, uska record
 const mongoose = require("mongoose");
 
 const assignmentParticipationSchema = new mongoose.Schema(
@@ -19,6 +20,7 @@ const assignmentParticipationSchema = new mongoose.Schema(
             default: Date.now,
         },
 
+        // Track karta hai ki student ne file upload kar di hai ya nahi
         hasSubmitted: {
             type: Boolean,
             default: false,
@@ -30,6 +32,7 @@ const assignmentParticipationSchema = new mongoose.Schema(
             default: "Joined",
         },
 
+        // Reminder emails kitni baar gaye aur last kab gaya
         reminderCount: {
             type: Number,
             default: 0,
@@ -45,7 +48,7 @@ const assignmentParticipationSchema = new mongoose.Schema(
     }
 );
 
-// Prevent duplicate joins
+// Ek hi student ek assignment ko dobara join na kar sake, isliye unique compound index lagaya hai
 assignmentParticipationSchema.index(
     {
         assignment: 1,

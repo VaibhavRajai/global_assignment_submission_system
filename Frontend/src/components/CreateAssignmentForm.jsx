@@ -38,6 +38,7 @@ export default function CreateAssignmentForm({ isOpen, onClose, onAddAssignment 
     };
 
     try {
+      // Teacher ka naya assignment backend par create karne ki POST API call
       const res = await fetch(`${API_BASE_URL}/api/assignments`, {
         method: "POST",
         headers: {
